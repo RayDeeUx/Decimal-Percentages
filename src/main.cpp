@@ -273,7 +273,7 @@ class $modify(MyPlayLayer, PlayLayer) {
 					if (!label) continue;
 					const auto& labelString = static_cast<std::string>(label->getString());
 					if (!labelString.ends_with('%')) continue;
-					if (getBool("logging")) log::info("\ndst: {}\nlabel->getString(): {}\nlabel->getString().ends_with('%'): {}", dst, labelString, labelString.ends_with('%'));
+					if (getBool("logging")) log::info("\ndst: {}\nlabel->getString(): {}\nlabel->getString().ends_with('%'): {}", dst != nullptr, labelString, labelString.ends_with('%'));
 					if (!dst) return label->setString(formatCurrentPercentInPlayLayer().c_str());
 					if (!dst->getSettingValue<bool>("enabled")) return label->setString(fmt::format("{}%", roundPercentage(getPercentageForLevel(m_level, false))).c_str());
 					return label->setString(formatCurrentPercentInPlayLayer().c_str());
