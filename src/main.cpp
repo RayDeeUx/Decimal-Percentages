@@ -136,7 +136,7 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
 		}
 		if (CCLabelBMFont* practice = getLabelByID(this, "practice-mode-percentage")) {
 			if (CCLabelBMFont* blitzkriegCompat = typeinfo_cast<CCLabelBMFont*>(this->getChildByID("practice-mode-label")); bitzkriegLoaded && blitzkriegCompat && static_cast<std::string>(blitzkriegCompat->getString()) != "Practice Mode") {
-				return;
+				return true;
 			}
 			const std::string& dpAsString = decimalPercentAsString(level, true, true);
 			std::string dpNoPercent = dpAsString;
