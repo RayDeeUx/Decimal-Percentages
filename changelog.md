@@ -1,4 +1,6 @@
 # DecimalPercentages Changelog
+## v1.2.5
+- Improved compatibility with Blitzkrieg.
 ## v1.2.4, v1.2.3, and v1.2.2
 - Port to GD 2.2081.
 ## v1.2.1

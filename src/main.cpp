@@ -24,6 +24,7 @@ using namespace geode::prelude;
 geode::Mod* dst = nullptr; // deathscreentweaks
 bool calledAlready = false;
 bool marioMastrMod = false;
+bool bitzkriegLoaded = false;
 
 bool getBool(const std::string_view& key) {
 	return Mod::get()->getSettingValue<bool>(key);
@@ -97,6 +98,7 @@ class $modify(MyMenuLayer, MenuLayer) {
 		if (calledAlready) return true;
 		calledAlready = true;
 		if (Loader::get()->isModLoaded(MARIOMASTR)) marioMastrMod = true;
+		if (Loader::get()->isModLoaded("zhulis.blitzkrieg")) bitzkriegLoaded = true;
 		dst = Loader::get()->getLoadedMod(DEATHSCREENTWEAKS);
 		return true;
 	}
@@ -133,6 +135,9 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
 			normal->setString(dpAsString.c_str());
 		}
 		if (CCLabelBMFont* practice = getLabelByID(this, "practice-mode-percentage")) {
+			if (CCLabelBMFont* blitzkriegCompat = typeinfo_cast<CCLabelBMFont*>(this->getChildByID("practice-mode-label")); bitzkriegLoaded && blitzkriegCompat && static_cast<std::string>(blitzkriegCompat->getString()) != "Practice Mode") {
+				return;
+			}
 			const std::string& dpAsString = decimalPercentAsString(level, true, true);
 			std::string dpNoPercent = dpAsString;
 			dpNoPercent.pop_back();
@@ -165,6 +170,9 @@ class $modify(MyPauseLayer, PauseLayer) {
 			normal->setString(dpAsString.c_str());
 		}
 		if (CCLabelBMFont* practice = getLabelByID(this, "practice-progress-label")) {
+			if (CCLabelBMFont* blitzkriegCompat = typeinfo_cast<CCLabelBMFont*>(this->getChildByID("practice-mode-label")); bitzkriegLoaded && blitzkriegCompat && static_cast<std::string>(blitzkriegCompat->getString()) != "Practice Mode") {
+				return;
+			}
 			if (std::string(practice->getString()).starts_with("100") && getBool("ignoreHundredPercent")) return;
 			std::string dpAsString = decimalPercentAsString(level, true, true);
 			std::string dpNoPercent = dpAsString;
