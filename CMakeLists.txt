@@ -23,4 +23,8 @@ endif()
 
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 
+CPMAddPackage("gh:hanickadot/compile-time-regular-expressions#dab09336d6a221299159a5ddc76cdcf6967ba9dd")
+target_link_libraries(${PROJECT_NAME} ctre)
+target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANG_AND_ID:CXX,Clang,AppleClang>:-fbracket-depth=4096>)
+
 setup_geode_mod(${PROJECT_NAME})

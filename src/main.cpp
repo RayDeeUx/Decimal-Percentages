@@ -7,16 +7,32 @@
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/LevelCell.hpp>
 #include <Geode/modify/LevelPage.hpp>
-#include <regex>
+#include <ctre.hpp>
 
 #define MARIOMASTR "mariomastr.progress_of_editor_levels"
 #define DEATHSCREENTWEAKS "raydeeux.deathscreentweaks"
 
-static const std::regex percentageRegex(R"(^(?:(?:\d+(?:\.\d+)?%)([^\n\d]*))+(\d+(?:\.\d+)?%)$)", std::regex::optimize | std::regex::icase);
+// static const std::regex percentageRegex(R"(^(?:(?:\d+(?:\.\d+)?%)([^\n\d]*))+(\d+(?:\.\d+)?%)$)", std::regex::optimize | std::regex::icase);
 // see https://regex101.com/r/jlTQrI/2 for context, and https://regex101.com/r/poPUOK/1 for the better version
-static const std::regex trailingZeroesRegex(R"((.*[^0])(0+)$)", std::regex::optimize | std::regex::icase);
+// static const std::regex trailingZeroesRegex(R"((.*[^0])(0+)$)", std::regex::optimize | std::regex::icase);
 // see https://regex101.com/r/j5IVLk/2 for context.
-static const std::regex allZeroesRegex(R"(^0\.0+%$)", std::regex::optimize | std::regex::icase);
+// static const std::regex allZeroesRegex(R"(^0\.0+%$)", std::regex::optimize | std::regex::icase);
+
+#define PERCENTAGE_REGEX R"(^(?:(?:\d+(?:\.\d+)?%)([^\n\d]*))+(\d+(?:\.\d+)?%)$)"
+#define TRAILING_ZEROES_REGEX R"((.*[^0])(0+)$)"
+#define ALL_ZEROES_REGEX R"(^0\.0+%$)"
+
+auto percentageRegex(const std::string_view sample) {
+	return ctre::search<PERCENTAGE_REGEX, ctre::case_insensitive>(sample);
+}
+
+auto trailingZeroesRegex(const std::string_view sample) {
+	return ctre::search<TRAILING_ZEROES_REGEX, ctre::case_insensitive>(sample);
+}
+
+auto allZeroesRegex(const std::string_view sample) {
+	return ctre::search<ALL_ZEROES_REGEX, ctre::case_insensitive>(sample);
+}
 
 using namespace geode::prelude;
 
@@ -58,10 +74,9 @@ std::string roundPercentage(const float percentage, const bool qualifiedForInsan
 	auto roundedPercent = numToString<float>(percentage, getDecimalPlaces(qualifiedForInsaneMode));
 	if (!getBool("noTrailingZeros")) return roundedPercent;
 	if (roundedPercent.find('.') == std::string::npos) return roundedPercent; // if percentage (after accuracy is applied) does not have a decimal point, abort!
-	std::smatch match;
-	if (!std::regex_match(roundedPercent, match, trailingZeroesRegex)) return roundedPercent;
-	if (match.empty() || match.size() > 3 || match[1].str().empty() || match[2].str().empty()) return roundedPercent;
-	roundedPercent = match[1].str();
+	auto match = trailingZeroesRegex(roundedPercent);
+	if (!match || match.empty() || match.size() > 3 || match.get<1>().to_string().empty() || match.get<2>().to_string().empty()) return roundedPercent;
+	roundedPercent = match.get<1>().to_string();
 	if (roundedPercent.ends_with('.')) roundedPercent.pop_back(); // if, after removing trailing zeroes, string ends with decimal point separtor, remove decimal point separator
 	return roundedPercent;
 }
@@ -193,14 +208,12 @@ class $modify(MyLevelCell, LevelCell) {
 		CCLabelBMFont* percent = getLabelByID(this, "percentage-label");
 		if (!percent) return;
 		const std::string& dpAsString = decimalPercentAsString(level, false, false);
-		std::smatch match;
-		std::smatch anotherMatch;
-		if (dpAsString == "0%" || (utils::string::startsWith(dpAsString, "0.") && std::regex_match(dpAsString, match, trailingZeroesRegex) && getBool("noTrailingZeros"))) return;
+		if (dpAsString == "0%" || (utils::string::startsWith(dpAsString, "0.") && trailingZeroesRegex(dpAsString) && getBool("noTrailingZeros"))) return;
 		std::string dpNoPercent = dpAsString;
 		dpNoPercent.pop_back();
-		const auto dpAsFloat = utils::numFromString<float>(dpNoPercent);
-		if (dpAsFloat.isErr()) return;
-		if (static_cast<int64_t>(dpAsFloat.unwrapOr(0.f)) != level->m_normalPercent.value()) {
+		const float dpAsFloat = utils::numFromString<float>(dpNoPercent).unwrapOr(-1.f);
+		if (dpAsFloat <= 0.f) return;
+		if (static_cast<int64_t>(dpAsFloat) != level->m_normalPercent.value()) {
 			auto percentString = static_cast<std::string>(percent->getString());
 			if (!percentString.ends_with('%') && percentString.length() < 2) return;
 			percentString.pop_back();
@@ -209,7 +222,7 @@ class $modify(MyLevelCell, LevelCell) {
 			if (splitVector.empty()) return;
 			if (splitVector.at(0) != percentString) return;
 		}
-		if (std::regex_match(dpAsString, anotherMatch, allZeroesRegex)) return;
+		if (static_cast<bool>(allZeroesRegex(dpAsString)) return;
 		percent->setString(dpAsString.c_str());
 	}
 	void loadFromLevel(GJGameLevel* level) {
@@ -232,9 +245,8 @@ class $modify(MyLevelPage, LevelPage) {
 			const std::string& dpAsString = decimalPercentAsString(level, false, true);
 			std::string dpNoPercent = dpAsString;
 			dpNoPercent.pop_back();
-			auto dpAsFloat = utils::numFromString<float>(dpNoPercent);
-			if (dpAsFloat.isErr()) return;
-			if (static_cast<int64_t>(dpAsFloat.unwrapOr(0.f)) != level->m_normalPercent.value()) return;
+			const float dpAsFloat = utils::numFromString<float>(dpNoPercent).unwrapOr(-1.f);
+			if (dpAsFloat <= 0.f || static_cast<int64_t>(dpAsFloat) != level->m_normalPercent.value()) return;
 			normal->setString(dpAsString.c_str());
 		}
 		if (CCLabelBMFont* practice = getLabelByID(this, "practice-progress-label")) {
@@ -242,9 +254,8 @@ class $modify(MyLevelPage, LevelPage) {
 			const std::string& dpAsString = decimalPercentAsString(level, true, true);
 			std::string dpNoPercent = dpAsString;
 			dpNoPercent.pop_back();
-			auto dpAsFloat = utils::numFromString<float>(dpNoPercent);
-			if (dpAsFloat.isErr()) return;
-			if (static_cast<int64_t>(dpAsFloat.unwrapOr(0.f)) != level->m_practicePercent) return;
+			const float dpAsFloat = utils::numFromString<float>(dpNoPercent).unwrapOr(-1.f);
+			if (dpAsFloat <= 0.f || static_cast<int64_t>(dpAsFloat) != level->m_practicePercent) return;
 			practice->setString(dpAsString.c_str());
 		}
 	}
@@ -284,18 +295,19 @@ class $modify(MyPlayLayer, PlayLayer) {
 		PlayLayer::updateProgressbar();
 		if (!getBool("enabled") || getBool("ignorePercentageLabel") || !m_level || m_level->isPlatformer() || !m_percentageLabel) return;
 		const std::string& percentLabelText = m_percentageLabel->getString();
-		std::smatch match;
-		if (!std::regex_match(percentLabelText, match, percentageRegex)) return;
-		std::string newBestSeparator = match[1].str();
-		std::string possiblyNewBest = match[2].str();
-		if (match.empty() || match.size() > 3 || newBestSeparator.empty() || possiblyNewBest.empty() || !possiblyNewBest.ends_with("%")) return;
-		if (getBool("logging")) log::info("=== PERCENTAGE LABEL DEBUG INFO ===\nmatch[1].str() [newBestSeparator]: {}\nmatch[2].str() [possiblyNewBest]: {}", newBestSeparator, possiblyNewBest);
+		auto match = percentageRegex(percentLabelText);
+		if (!match || match.empty() || match.size() > 3) return;
+		std::string newBestSeparator = match.get<1>().to_string();
+		std::string possiblyNewBest = match.get<2>().to_string();
+		if (newBestSeparator.empty() || possiblyNewBest.empty() || !possiblyNewBest.ends_with("%")) return;
+		if (getBool("logging")) log::info("=== PERCENTAGE LABEL DEBUG INFO ===\nmatch.get<1>().to_string() [newBestSeparator]: {}\nmatch.get<2>().to_string() [possiblyNewBest]: {}", newBestSeparator, possiblyNewBest);
 		std::string newBestWithoutPercent = possiblyNewBest;
 		newBestWithoutPercent.pop_back();
 		auto numFromString = utils::numFromString<int64_t>(newBestWithoutPercent);
 		if (numFromString.isErr()) return;
 		if (numFromString.unwrap() != m_level->m_normalPercent.value() && !m_isPracticeMode) return;
 		if (numFromString.unwrap() != m_level->m_practicePercent && m_isPracticeMode && !m_isTestMode) return;
+		if (utils::numFromString<float>(newBestWithoutPercent).unwrapOr(-1.f) <= 0.f) return;
 		std::string newLabelText = std::regex_replace(percentLabelText, std::regex(fmt::format("{}{}", newBestSeparator, possiblyNewBest)), fmt::format("{}{}", newBestSeparator, decimalPercentAsString(m_level, m_isPracticeMode)));
 		m_percentageLabel->setString(newLabelText.c_str());
 	}
@@ -313,17 +325,15 @@ class $modify(MyEditLevelLayer, EditLevelLayer) {
 			const std::string& dpAsString = decimalPercentAsString(level, false, true);
 			std::string dpNoPercent = dpAsString;
 			dpNoPercent.pop_back();
-			const auto dpAsFloat = utils::numFromString<float>(dpNoPercent);
-			if (dpAsFloat.isOk() && static_cast<int64_t>(dpAsFloat.unwrapOr(0.f)) == level->m_normalPercent.value()) normal->setString(dpAsString.c_str());
+			const float dpAsFloat = utils::numFromString<float>(dpNoPercent).unwrapOr(-1.f);
+			if (dpAsFloat > 0.f && static_cast<int64_t>(dpAsFloat) == level->m_normalPercent.value()) normal->setString(dpAsString.c_str());
 		}
 		if (CCLabelBMFont* practice = getLabelByID(this, "practice-mode-percentage"); practice && !(static_cast<std::string>(practice->getString()).starts_with("100") && getBool("ignoreHundredPercent"))) {
 			const std::string& dpAsString = decimalPercentAsString(level, true, true);
 			std::string dpNoPercent = dpAsString;
 			dpNoPercent.pop_back();
-			const auto dpAsFloat = utils::numFromString<float>(dpNoPercent);
-			if (dpAsFloat.isErr()) return true;
-			if (static_cast<int64_t>(dpAsFloat.unwrapOr(0.f)) != level->m_practicePercent) return true;
-			practice->setString(dpAsString.c_str());
+			const float dpAsFloat = utils::numFromString<float>(dpNoPercent).unwrapOr(-1.f);
+			if (dpAsFloat > 0.f && static_cast<int64_t>(dpAsFloat) == level->m_practicePercent.value()) practice->setString(dpAsString.c_str());
 		}
 		return true;
 	}
