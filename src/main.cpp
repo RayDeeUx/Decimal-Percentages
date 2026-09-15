@@ -9,7 +9,6 @@
 #include <Geode/modify/LevelPage.hpp>
 #include <regex>
 
-#define PREFERRED_HOOK_PRIO (-3999) // because for some incredible reason QOLMod changes a level's levelType value for a split second and now this hook prio's here to work around that
 #define MARIOMASTR "mariomastr.progress_of_editor_levels"
 #define DEATHSCREENTWEAKS "raydeeux.deathscreentweaks"
 
@@ -106,7 +105,7 @@ class $modify(MyMenuLayer, MenuLayer) {
 
 class $modify(MyGJGameLevel, GJGameLevel) {
 	static void onModify(auto& self) {
-		(void) self.setHookPriority("GJGameLevel::savePercentage", PREFERRED_HOOK_PRIO);
+		(void) self.setHookPriority("GJGameLevel::savePercentage", -3999);
 	}
 	void savePercentage(int percent, bool isPracticeMode, int clicks, int attempts, bool isChkValid) {
 		GJGameLevel::savePercentage(percent, isPracticeMode, clicks, attempts, isChkValid);
@@ -120,7 +119,7 @@ class $modify(MyGJGameLevel, GJGameLevel) {
 
 class $modify(MyLevelInfoLayer, LevelInfoLayer) {
 	static void onModify(auto& self) {
-		(void) self.setHookPriority("LevelInfoLayer::init", PREFERRED_HOOK_PRIO);
+		(void) self.setHookPriority("LevelInfoLayer::init", -3999);
 	}
 	bool init(GJGameLevel* level, bool challenge) {
 		if (!LevelInfoLayer::init(level, challenge)) return false;
@@ -152,7 +151,7 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
 
 class $modify(MyPauseLayer, PauseLayer) {
 	static void onModify(auto& self) {
-		(void) self.setHookPriority("PauseLayer::customSetup", PREFERRED_HOOK_PRIO);
+		(void) self.setHookPriority("PauseLayer::customSetup", -3999);
 	}
 	virtual void customSetup() {
 		PauseLayer::customSetup();
@@ -187,7 +186,7 @@ class $modify(MyPauseLayer, PauseLayer) {
 
 class $modify(MyLevelCell, LevelCell) {
 	static void onModify(auto& self) {
-		(void) self.setHookPriority("LevelCell::loadFromLevel", PREFERRED_HOOK_PRIO);
+		(void) self.setHookPriority("LevelCell::loadFromLevel", -3999);
 	}
 	void applyDecimalPercentage(GJGameLevel *level) {
 		if (!level || level->isPlatformer()) return;
@@ -222,7 +221,7 @@ class $modify(MyLevelCell, LevelCell) {
 
 class $modify(MyLevelPage, LevelPage) {
 	static void onModify(auto& self) {
-		(void) self.setHookPriority("LevelPage::updateDynamicPage", PREFERRED_HOOK_PRIO);
+		(void) self.setHookPriority("LevelPage::updateDynamicPage", -3999);
 	}
 	void updateDynamicPage(GJGameLevel* level) {
 		LevelPage::updateDynamicPage(level);
@@ -253,7 +252,7 @@ class $modify(MyLevelPage, LevelPage) {
 
 class $modify(MyPlayLayer, PlayLayer) {
 	static void onModify(auto& self) {
-		(void) self.setHookPriority("PlayLayer::updateProgressbar", PREFERRED_HOOK_PRIO);
+		(void) self.setHookPriority("PlayLayer::updateProgressbar", -3999);
 		// DO NOT SET A HOOK PRIO FOR PlayLayer::showNewBest
 	}
 	std::string formatCurrentPercentInPlayLayer() {
@@ -305,7 +304,7 @@ class $modify(MyPlayLayer, PlayLayer) {
 class $modify(MyEditLevelLayer, EditLevelLayer) {
 	static void onModify(auto& self) {
 		if (marioMastrMod) (void) self.setHookPriorityAfterPost("EditLevelLayer::init", MARIOMASTR);
-		else (void) self.setHookPriority("EditLevelLayer::init", PREFERRED_HOOK_PRIO);
+		else (void) self.setHookPriority("EditLevelLayer::init", -3999);
 	}
 	bool init(GJGameLevel* level) {
 		if (!EditLevelLayer::init(level)) return false;
