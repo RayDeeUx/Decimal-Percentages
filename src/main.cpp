@@ -75,7 +75,7 @@ std::string roundPercentage(const float percentage, const bool qualifiedForInsan
 	if (!getBool("noTrailingZeros")) return roundedPercent;
 	if (roundedPercent.find('.') == std::string::npos) return roundedPercent; // if percentage (after accuracy is applied) does not have a decimal point, abort!
 	auto match = trailingZeroesRegex(roundedPercent);
-	if (!match || match.empty() || match.size() > 3 || match.get<1>().to_string().empty() || match.get<2>().to_string().empty()) return roundedPercent;
+	if (!match || match.size() < 1 || match.size() > 3 || match.get<1>().to_string().empty() || match.get<2>().to_string().empty()) return roundedPercent;
 	roundedPercent = match.get<1>().to_string();
 	if (roundedPercent.ends_with('.')) roundedPercent.pop_back(); // if, after removing trailing zeroes, string ends with decimal point separtor, remove decimal point separator
 	return roundedPercent;
@@ -222,7 +222,7 @@ class $modify(MyLevelCell, LevelCell) {
 			if (splitVector.empty()) return;
 			if (splitVector.at(0) != percentString) return;
 		}
-		if (static_cast<bool>(allZeroesRegex(dpAsString)) return;
+		if (static_cast<bool>(allZeroesRegex(dpAsString))) return;
 		percent->setString(dpAsString.c_str());
 	}
 	void loadFromLevel(GJGameLevel* level) {
@@ -296,7 +296,7 @@ class $modify(MyPlayLayer, PlayLayer) {
 		if (!getBool("enabled") || getBool("ignorePercentageLabel") || !m_level || m_level->isPlatformer() || !m_percentageLabel) return;
 		const std::string& percentLabelText = m_percentageLabel->getString();
 		auto match = percentageRegex(percentLabelText);
-		if (!match || match.empty() || match.size() > 3) return;
+		if (!match || match.size() < 1 || match.size() > 3) return;
 		std::string newBestSeparator = match.get<1>().to_string();
 		std::string possiblyNewBest = match.get<2>().to_string();
 		if (newBestSeparator.empty() || possiblyNewBest.empty() || !possiblyNewBest.ends_with("%")) return;
@@ -308,8 +308,7 @@ class $modify(MyPlayLayer, PlayLayer) {
 		if (numFromString.unwrap() != m_level->m_normalPercent.value() && !m_isPracticeMode) return;
 		if (numFromString.unwrap() != m_level->m_practicePercent && m_isPracticeMode && !m_isTestMode) return;
 		if (utils::numFromString<float>(newBestWithoutPercent).unwrapOr(-1.f) <= 0.f) return;
-		std::string newLabelText = std::regex_replace(percentLabelText, std::regex(fmt::format("{}{}", newBestSeparator, possiblyNewBest)), fmt::format("{}{}", newBestSeparator, decimalPercentAsString(m_level, m_isPracticeMode)));
-		m_percentageLabel->setString(newLabelText.c_str());
+		m_percentageLabel->setString(geode::utils::string::replace(percentLabelText, fmt::format("{}{}", newBestSeparator, possiblyNewBest), fmt::format("{}{}", newBestSeparator, decimalPercentAsString(m_level, m_isPracticeMode))).c_str());
 	}
 };
 
@@ -333,7 +332,7 @@ class $modify(MyEditLevelLayer, EditLevelLayer) {
 			std::string dpNoPercent = dpAsString;
 			dpNoPercent.pop_back();
 			const float dpAsFloat = utils::numFromString<float>(dpNoPercent).unwrapOr(-1.f);
-			if (dpAsFloat > 0.f && static_cast<int64_t>(dpAsFloat) == level->m_practicePercent.value()) practice->setString(dpAsString.c_str());
+			if (dpAsFloat > 0.f && static_cast<int64_t>(dpAsFloat) == level->m_practicePercent) practice->setString(dpAsString.c_str());
 		}
 		return true;
 	}
