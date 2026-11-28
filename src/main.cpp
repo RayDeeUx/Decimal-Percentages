@@ -1,9 +1,8 @@
-#include <cvolton.level-id-api/include/EditorIDs.hpp>
+#include <cvolton.level-id-api/EditorIDs.hpp>
 #include <Geode/modify/EditLevelLayer.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
 #include <Geode/modify/GJGameLevel.hpp>
 #include <Geode/modify/PauseLayer.hpp>
-#include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/LevelCell.hpp>
 #include <Geode/modify/LevelPage.hpp>
@@ -11,14 +10,12 @@
 
 #define MARIOMASTR "mariomastr.progress_of_editor_levels"
 #define DEATHSCREENTWEAKS "raydeeux.deathscreentweaks"
+#define BLITZKRIEG "zhulis.blitzkrieg"
+#define EZKIDTRIX_TOMFOOLERY "ezkidtrix.best-in.percent"
 
-// static const std::regex percentageRegex(R"(^(?:(?:\d+(?:\.\d+)?%)([^\n\d]*))+(\d+(?:\.\d+)?%)$)", std::regex::optimize | std::regex::icase);
-// see https://regex101.com/r/jlTQrI/2 for context, and https://regex101.com/r/poPUOK/1 for the better version
-// static const std::regex trailingZeroesRegex(R"((.*[^0])(0+)$)", std::regex::optimize | std::regex::icase);
-// see https://regex101.com/r/j5IVLk/2 for context.
-// static const std::regex allZeroesRegex(R"(^0\.0+%$)", std::regex::optimize | std::regex::icase);
-
-#define PERCENTAGE_REGEX R"(^(?:(?:\d+(?:\.\d+)?%)([^\n\d]*))+(\d+(?:\.\d+)?%)$)"
+// see https://regex101.com/r/woX7qS/1
+// this also works against some fuckassery ezkidtrix did in their mod
+#define PERCENTAGE_REGEX R"(^(?:(?:\d+(?:\.\d+)?%?))([^\n\d]*)+(\d+(?:\.\d+)?%)$)"
 #define TRAILING_ZEROES_REGEX R"((.*[^0])(0+)$)"
 #define ALL_ZEROES_REGEX R"(^0\.0+%$)"
 
@@ -39,6 +36,7 @@ using namespace geode::prelude;
 geode::Mod* dst = nullptr; // deathscreentweaks
 bool calledAlready = false;
 bool marioMastrMod = false;
+bool ezkidtrixTmfly = false;
 bool bitzkriegLoaded = false;
 
 bool getBool(const std::string_view& key) {
@@ -106,17 +104,12 @@ void savePercent(GJGameLevel* level, const float percent, const bool practice) {
 	Mod::get()->setSavedValue<float>(str, percent);
 }
 
-class $modify(MyMenuLayer, MenuLayer) {
-	bool init() {
-		if (!MenuLayer::init()) return false;
-		if (calledAlready) return true;
-		calledAlready = true;
-		if (Loader::get()->isModLoaded(MARIOMASTR)) marioMastrMod = true;
-		if (Loader::get()->isModLoaded("zhulis.blitzkrieg")) bitzkriegLoaded = true;
-		dst = Loader::get()->getLoadedMod(DEATHSCREENTWEAKS);
-		return true;
-	}
-};
+$on_game(ModsLoaded) {
+	if (Loader::get()->isModLoaded(MARIOMASTR)) marioMastrMod = true;
+	if (Loader::get()->isModLoaded(BLITZKRIEG)) bitzkriegLoaded = true;
+	if (Loader::get()->isModLoaded(EZKIDTRIX_TOMFOOLERY)) ezkidtrixTmfly = true;
+	dst = Loader::get()->getLoadedMod(DEATHSCREENTWEAKS);
+}
 
 class $modify(MyGJGameLevel, GJGameLevel) {
 	static void onModify(auto& self) {
@@ -171,8 +164,10 @@ class $modify(MyPauseLayer, PauseLayer) {
 	virtual void customSetup() {
 		PauseLayer::customSetup();
 		if (!getBool("enabled")) return;
-		auto level = PlayLayer::get()->m_level;
-		if (!level || level->isPlatformer()) return;
+		auto pl = PlayLayer::get();
+		if (!pl) return;
+		auto level = pl->m_level;
+		if (!level) return;
 		if (CCLabelBMFont* normal = getLabelByID(this, "normal-progress-label")) {
 			if (std::string(normal->getString()).starts_with("100") && getBool("ignoreHundredPercent")) return;
 			std::string dpAsString = decimalPercentAsString(level, false, true);
@@ -184,7 +179,7 @@ class $modify(MyPauseLayer, PauseLayer) {
 			normal->setString(dpAsString.c_str());
 		}
 		if (CCLabelBMFont* practice = getLabelByID(this, "practice-progress-label")) {
-			if (CCLabelBMFont* blitzkriegCompat = typeinfo_cast<CCLabelBMFont*>(this->getChildByID("practice-mode-label")); bitzkriegLoaded && blitzkriegCompat && static_cast<std::string>(blitzkriegCompat->getString()) != "Practice Mode") {
+			if (CCLabelBMFont* blitzkriegCompat = typeinfo_cast<CCLabelBMFont*>(this->getChildByIDRecursive("practice-mode-label")); bitzkriegLoaded && blitzkriegCompat && static_cast<std::string>(blitzkriegCompat->getString()) != "Practice Mode") {
 				return;
 			}
 			if (std::string(practice->getString()).starts_with("100") && getBool("ignoreHundredPercent")) return;
@@ -195,6 +190,24 @@ class $modify(MyPauseLayer, PauseLayer) {
 			if (dpAsFloat.isErr()) return;
 			if (static_cast<int64_t>(dpAsFloat.unwrapOr(0.f)) != level->m_practicePercent) return;
 			practice->setString(dpAsString.c_str());
+		}
+		if (CCLabelBMFont* cringeFest = getLabelByID(this, "best-label")) {
+			if (CCLabelBMFont* blitzkriegCompat = typeinfo_cast<CCLabelBMFont*>(this->getChildByIDRecursive("mode-label")); bitzkriegLoaded && blitzkriegCompat && static_cast<std::string>(blitzkriegCompat->getString()) != "Practice Mode") {
+				return;
+			}
+			std::string dpAsString = decimalPercentAsString(level, pl->m_isPracticeMode, true);
+			std::string dpNoPercent = dpAsString;
+			dpNoPercent.pop_back();
+			auto dpAsFloat = utils::numFromString<float>(dpNoPercent);
+			if (dpAsFloat.isErr()) return;
+			if (static_cast<int64_t>(dpAsFloat.unwrapOr(0.f)) != (pl->m_isPracticeMode ? level->m_practicePercent : level->m_normalPercent.value())) return;
+			cringeFest->setString((fmt::format("Best: {}", dpAsString)).c_str());
+		}
+		if (CCLabelBMFont* cringeFest = getLabelByID(this, "progress-label")) {
+			if (CCLabelBMFont* blitzkriegCompat = typeinfo_cast<CCLabelBMFont*>(this->getChildByIDRecursive("mode-label")); bitzkriegLoaded && blitzkriegCompat && static_cast<std::string>(blitzkriegCompat->getString()) != "Practice Mode") {
+				return;
+			}
+			cringeFest->setString(fmt::format("{}%", pl->getCurrentPercent()).c_str());
 		}
 	}
 };
@@ -293,10 +306,10 @@ class $modify(MyPlayLayer, PlayLayer) {
 	}
 	void updateProgressbar() {
 		PlayLayer::updateProgressbar();
-		if (!getBool("enabled") || getBool("ignorePercentageLabel") || !m_level || m_level->isPlatformer() || !m_percentageLabel) return;
+		if (!getBool("enabled") || getBool("ignorePercentageLabel") || !m_level || !m_percentageLabel) return;
 		const std::string& percentLabelText = m_percentageLabel->getString();
 		auto match = percentageRegex(percentLabelText);
-		if (!match || match.size() < 1 || match.size() > 3) return;
+		if (!match || match.size() < 1) return log::info("bruh wtffffffff: match.size() {}", match.size());
 		std::string newBestSeparator = match.get<1>().to_string();
 		std::string possiblyNewBest = match.get<2>().to_string();
 		if (newBestSeparator.empty() || possiblyNewBest.empty() || !possiblyNewBest.ends_with("%")) return;
