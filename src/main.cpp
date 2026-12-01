@@ -309,7 +309,7 @@ class $modify(MyPlayLayer, PlayLayer) {
 		if (!getBool("enabled") || getBool("ignorePercentageLabel") || !m_level || !m_percentageLabel) return;
 		const std::string& percentLabelText = m_percentageLabel->getString();
 		auto match = percentageRegex(percentLabelText);
-		if (!match || match.size() < 1) return log::info("bruh wtffffffff: match.size() {}", match.size());
+		if (!match || match.size() < 1) return; // log::info("bruh wtffffffff: match.size() {}", match.size());
 		std::string newBestSeparator = match.get<1>().to_string();
 		std::string possiblyNewBest = match.get<2>().to_string();
 		if (newBestSeparator.empty() || possiblyNewBest.empty() || !possiblyNewBest.ends_with("%")) return;
