@@ -13,14 +13,22 @@
 #define BLITZKRIEG "zhulis.blitzkrieg"
 #define EZKIDTRIX_TOMFOOLERY "ezkidtrix.best-in.percent"
 
-// see https://regex101.com/r/woX7qS/1
+// see https://regex101.com/r/zSjPYV/1
 // this also works against some fuckassery ezkidtrix did in their mod
+#define FUCKASS_PERCENTAGE_REGEX R"(^(?:(?:\d+(?:\.\d+)?%?))([^\n\d.%,]+)(\d+(?:\.\d+)?%)$)"
+
+// see https://regex101.com/r/woX7qS/1
 #define PERCENTAGE_REGEX R"(^(?:(?:\d+(?:\.\d+)?%?))([^\n\d]*)+(\d+(?:\.\d+)?%)$)"
+
 #define TRAILING_ZEROES_REGEX R"((.*[^0])(0+)$)"
 #define ALL_ZEROES_REGEX R"(^0\.0+%$)"
 
 auto percentageRegex(const std::string_view sample) {
 	return ctre::search<PERCENTAGE_REGEX, ctre::case_insensitive>(sample);
+}
+
+auto fuckassPercentageRegex(const std::string_view sample) {
+	return ctre::search<FUCKASS_PERCENTAGE_REGEX, ctre::case_insensitive>(sample);
 }
 
 auto trailingZeroesRegex(const std::string_view sample) {
@@ -167,8 +175,8 @@ class $modify(MyPauseLayer, PauseLayer) {
 		auto pl = PlayLayer::get();
 		if (!pl) return;
 		auto level = pl->m_level;
-		if (!level) return;
-		if (CCLabelBMFont* normal = getLabelByID(this, "normal-progress-label")) {
+		if (!level || level->isPlatformer()) return;
+		if (CCLabelBMFont* normal = getLabelByID(this->m_mainLayer, "normal-progress-label")) {
 			if (std::string(normal->getString()).starts_with("100") && getBool("ignoreHundredPercent")) return;
 			std::string dpAsString = decimalPercentAsString(level, false, true);
 			std::string dpNoPercent = dpAsString;
@@ -178,7 +186,7 @@ class $modify(MyPauseLayer, PauseLayer) {
 			if (static_cast<int64_t>(dpAsFloat.unwrapOr(0.f)) != level->m_normalPercent.value()) return;
 			normal->setString(dpAsString.c_str());
 		}
-		if (CCLabelBMFont* practice = getLabelByID(this, "practice-progress-label")) {
+		if (CCLabelBMFont* practice = getLabelByID(this->m_mainLayer, "practice-progress-label")) {
 			if (CCLabelBMFont* blitzkriegCompat = typeinfo_cast<CCLabelBMFont*>(this->getChildByIDRecursive("practice-mode-label")); bitzkriegLoaded && blitzkriegCompat && static_cast<std::string>(blitzkriegCompat->getString()) != "Practice Mode") {
 				return;
 			}
@@ -191,7 +199,7 @@ class $modify(MyPauseLayer, PauseLayer) {
 			if (static_cast<int64_t>(dpAsFloat.unwrapOr(0.f)) != level->m_practicePercent) return;
 			practice->setString(dpAsString.c_str());
 		}
-		if (CCLabelBMFont* cringeFest = getLabelByID(this, "best-label")) {
+		if (CCLabelBMFont* cringeFest = getLabelByID(this->m_mainLayer, "best-label")) {
 			if (CCLabelBMFont* blitzkriegCompat = typeinfo_cast<CCLabelBMFont*>(this->getChildByIDRecursive("mode-label")); bitzkriegLoaded && blitzkriegCompat && static_cast<std::string>(blitzkriegCompat->getString()) != "Practice Mode") {
 				return;
 			}
@@ -203,7 +211,7 @@ class $modify(MyPauseLayer, PauseLayer) {
 			if (static_cast<int64_t>(dpAsFloat.unwrapOr(0.f)) != (pl->m_isPracticeMode ? level->m_practicePercent : level->m_normalPercent.value())) return;
 			cringeFest->setString((fmt::format("Best: {}", dpAsString)).c_str());
 		}
-		if (CCLabelBMFont* cringeFest = getLabelByID(this, "progress-label")) {
+		if (CCLabelBMFont* cringeFest = getLabelByID(this->m_mainLayer, "progress-label")) {
 			if (CCLabelBMFont* blitzkriegCompat = typeinfo_cast<CCLabelBMFont*>(this->getChildByIDRecursive("mode-label")); bitzkriegLoaded && blitzkriegCompat && static_cast<std::string>(blitzkriegCompat->getString()) != "Practice Mode") {
 				return;
 			}
@@ -308,7 +316,7 @@ class $modify(MyPlayLayer, PlayLayer) {
 		PlayLayer::updateProgressbar();
 		if (!getBool("enabled") || getBool("ignorePercentageLabel") || !m_level || !m_percentageLabel) return;
 		const std::string& percentLabelText = m_percentageLabel->getString();
-		auto match = percentageRegex(percentLabelText);
+		auto match = fuckassPercentageRegex(percentLabelText);
 		if (!match || match.size() < 1) return; // log::info("bruh wtffffffff: match.size() {}", match.size());
 		std::string newBestSeparator = match.get<1>().to_string();
 		std::string possiblyNewBest = match.get<2>().to_string();
