@@ -1,4 +1,6 @@
 # DecimalPercentages Changelog
+## v1.2.8
+- Some mods unique to Geode v6 were a net negative.
 ## v1.2.7
 - 2.2091 as a game update was a net negative.
 ## v1.2.6
